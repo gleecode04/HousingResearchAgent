@@ -1,13 +1,14 @@
 """LangGraph skeleton: search_node -> enrich_node -> rank_node -> rationale_node.
 
-search_node is now real (Phase 2); enrich/rank/rationale remain stubs for
-PLAN.md Phases 3-5.
+search_node is now real (Phase 2); enrich_node partially real (Phase 3 with mock provider);
+rank/rationale remain stubs for PLAN.md Phases 4-5.
 """
 
 from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from backend.enrichment import GeocodingCache, GeoEnrichmentProvider, MockGeoEnrichmentProvider
 from backend.listing_sources import ListingSource, MockListingSource
 from backend.models import Listing, PriceRange, SearchRequest
 from backend.storage import persist_raw_listings
@@ -30,10 +31,76 @@ def make_search_node(source: ListingSource):
     return search_node
 
 
-def enrich_node(state: SearchState) -> dict:
-    """Attach POI/geocoding data. Stub: real maps/places lookups in Phase 3."""
-    enriched = [l.model_copy(update={"enriched": True}) for l in state["raw_listings"]]
-    return {"enriched_listings": enriched}
+def make_enrich_node(provider: GeoEnrichmentProvider, cache: GeocodingCache):
+    def enrich_node(state: SearchState) -> dict:
+        """Attach POI/geocoding data via provider, with graceful failure handling.
+
+        For each listing:
+        1. Check cache for existing enrichment
+        2. If not cached, call provider.enrich()
+        3. On success: store in cache, update listing with data
+        4. On failure: flag listing as enrichment_failed, but keep it in results
+        """
+        enriched = []
+        for listing in state["raw_listings"]:
+            # Check cache first
+            cached = cache.get(listing.address)
+            if cached:
+                # Use cached result
+                if cached.get("failed"):
+                    # Cached failure
+                    enriched_listing = listing.model_copy(
+                        update={"enriched": True, "enrichment_failed": True}
+                    )
+                else:
+                    # Cached success
+                    enriched_listing = listing.model_copy(
+                        update={
+                            "enriched": True,
+                            "geo_lat": cached.get("geo_lat"),
+                            "geo_lng": cached.get("geo_lng"),
+                            "transit_distance": cached.get("transit_distance"),
+                            "gym_distance": cached.get("gym_distance"),
+                            "grocery_distance": cached.get("grocery_distance"),
+                        }
+                    )
+            else:
+                # Call provider
+                try:
+                    result = provider.enrich(listing.address)
+                    # Cache the result
+                    cache.set(listing.address, result)
+
+                    if result.get("failed"):
+                        # Provider returned failure signal
+                        enriched_listing = listing.model_copy(
+                            update={"enriched": True, "enrichment_failed": True}
+                        )
+                    else:
+                        # Provider succeeded
+                        enriched_listing = listing.model_copy(
+                            update={
+                                "enriched": True,
+                                "geo_lat": result.get("geo_lat"),
+                                "geo_lng": result.get("geo_lng"),
+                                "transit_distance": result.get("transit_distance"),
+                                "gym_distance": result.get("gym_distance"),
+                                "grocery_distance": result.get("grocery_distance"),
+                            }
+                        )
+                except Exception:
+                    # Provider raised an exception; gracefully degrade
+                    enriched_listing = listing.model_copy(
+                        update={"enriched": True, "enrichment_failed": True}
+                    )
+                    # Also cache this failure to avoid retrying immediately
+                    cache.set(listing.address, {"failed": True})
+
+            enriched.append(enriched_listing)
+
+        return {"enriched_listings": enriched}
+
+    return enrich_node
 
 
 def rank_node(state: SearchState) -> dict:
@@ -53,11 +120,26 @@ def rationale_node(state: SearchState) -> dict:
     return {"ranked_listings": explained}
 
 
-def build_graph(source: ListingSource | None = None) -> StateGraph:
+def build_graph(
+    source: ListingSource | None = None,
+    geo_provider: GeoEnrichmentProvider | None = None,
+    geo_cache: GeocodingCache | None = None,
+) -> StateGraph:
+    """Build the search/enrich/rank/rationale pipeline.
+
+    Args:
+        source: Listing source provider (default: MockListingSource)
+        geo_provider: Geo enrichment provider (default: MockGeoEnrichmentProvider)
+        geo_cache: Geocoding cache (default: GeocodingCache with default dir)
+    """
+    source = source or MockListingSource()
+    geo_provider = geo_provider or MockGeoEnrichmentProvider()
+    geo_cache = geo_cache or GeocodingCache()
+
     graph = StateGraph(SearchState)
     for name, node in [
-        ("search", make_search_node(source or MockListingSource())),
-        ("enrich", enrich_node),
+        ("search", make_search_node(source)),
+        ("enrich", make_enrich_node(geo_provider, geo_cache)),
         ("rank", rank_node),
         ("rationale", rationale_node),
     ]:
@@ -65,6 +147,8 @@ def build_graph(source: ListingSource | None = None) -> StateGraph:
 
     graph.set_entry_point("search")
     graph.add_edge("search", "enrich")
+    # Conditional edge: if all enrichments failed, could retry or continue
+    # For now, always proceed to ranking
     graph.add_edge("enrich", "rank")
     graph.add_edge("rank", "rationale")
     graph.add_edge("rationale", END)

@@ -16,10 +16,11 @@ code typical, 300 max). Check the box and add a one-line note when done.
 - [ ] Client-side validation + submit → `POST /searches` (`SearchRequest`)
 
 ## Phase 2 — LangGraph Skeleton + Search Node
-- [ ] Define `SearchState` and build the graph shell (nodes as stubs, edges wired)
-- [ ] Pick one listing source, write adapter behind a `ListingSource` interface
-- [ ] Implement `search_node`: `SearchRequest` → raw `Listing[]`
-- [ ] Persist raw results (JSON) per search run, with source URLs
+- [x] Define `SearchState` and build the graph shell (nodes as stubs, edges wired)
+- [x] Pick one listing source, write adapter behind a `ListingSource` interface
+      (`MockListingSource` fixture stub — real provider still open, see RESEARCH.md)
+- [x] Implement `search_node`: `SearchRequest` → raw `Listing[]`
+- [x] Persist raw results (JSON) per search run, with source URLs
 
 ## Phase 3 — Enrichment Node
 - [ ] Geocode listings (cache results)

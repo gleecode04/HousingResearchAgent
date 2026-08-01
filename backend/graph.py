@@ -1,48 +1,33 @@
 """LangGraph skeleton: search_node -> enrich_node -> rank_node -> rationale_node.
 
-Nodes are stubs; see PLAN.md Phases 2-5 for real implementations.
+search_node is now real (Phase 2); enrich/rank/rationale remain stubs for
+PLAN.md Phases 3-5.
 """
 
 from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
-from pydantic import BaseModel
 
-
-class PriceRange(BaseModel):
-    min_price: int
-    max_price: int
-
-
-class Listing(BaseModel):
-    id: str
-    address: str
-    price: int
-    source_url: str
-    enriched: bool = False
-    score: float | None = None
-    rationale: str | None = None
+from backend.listing_sources import ListingSource, MockListingSource
+from backend.models import Listing, PriceRange, SearchRequest
+from backend.storage import persist_raw_listings
 
 
 class SearchState(TypedDict):
-    city: str
-    price_range: PriceRange
-    preferences: list[str]
-    free_text: str
+    search_id: str
+    request: SearchRequest
     raw_listings: list[Listing]
     enriched_listings: list[Listing]
     ranked_listings: list[Listing]
 
 
-def search_node(state: SearchState) -> dict:
-    """Query listing sources. Stub: real ListingSource adapter in Phase 2."""
-    listing = Listing(
-        id="stub-1",
-        address=f"123 Placeholder St, {state['city']}",
-        price=state["price_range"].min_price,
-        source_url="https://example.com/listing/stub-1",
-    )
-    return {"raw_listings": [listing]}
+def make_search_node(source: ListingSource):
+    def search_node(state: SearchState) -> dict:
+        listings = source.search(state["request"])
+        persist_raw_listings(state["search_id"], listings)
+        return {"raw_listings": listings}
+
+    return search_node
 
 
 def enrich_node(state: SearchState) -> dict:
@@ -60,17 +45,18 @@ def rank_node(state: SearchState) -> dict:
 
 def rationale_node(state: SearchState) -> dict:
     """Explain rankings citing stored data only. Stub: real LLM call in Phase 5."""
+    city = state["request"].city
     explained = [
-        l.model_copy(update={"rationale": f"Matches {state['city']} search at ${l.price}."})
+        l.model_copy(update={"rationale": f"Matches {city} search at ${l.price}."})
         for l in state["ranked_listings"]
     ]
     return {"ranked_listings": explained}
 
 
-def build_graph() -> StateGraph:
+def build_graph(source: ListingSource | None = None) -> StateGraph:
     graph = StateGraph(SearchState)
     for name, node in [
-        ("search", search_node),
+        ("search", make_search_node(source or MockListingSource())),
         ("enrich", enrich_node),
         ("rank", rank_node),
         ("rationale", rationale_node),
@@ -89,10 +75,13 @@ if __name__ == "__main__":
     app = build_graph()
     result = app.invoke(
         {
-            "city": "Boston",
-            "price_range": PriceRange(min_price=1500, max_price=2500),
-            "preferences": ["metro_access", "gym_nearby"],
-            "free_text": "must allow dogs",
+            "search_id": "demo-run",
+            "request": SearchRequest(
+                city="Boston",
+                price_range=PriceRange(min_price=1500, max_price=2500),
+                preferences=["metro_access", "gym_nearby"],
+                free_text="must allow dogs",
+            ),
         }
     )
     for listing in result["ranked_listings"]:

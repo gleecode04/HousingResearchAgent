@@ -1,7 +1,7 @@
 """LangGraph skeleton: search_node -> enrich_node -> rank_node -> rationale_node.
 
 search_node is now real (Phase 2); enrich_node partially real (Phase 3 with mock provider);
-rank/rationale remain stubs for PLAN.md Phases 4-5.
+rank_node is real (Phase 4); rationale remains stub for Phase 5.
 """
 
 from typing import TypedDict
@@ -11,6 +11,7 @@ from langgraph.graph import END, StateGraph
 from backend.enrichment import GeocodingCache, GeoEnrichmentProvider, MockGeoEnrichmentProvider
 from backend.listing_sources import ListingSource, MockListingSource
 from backend.models import Listing, PriceRange, SearchRequest
+from backend.ranking import ListingRanker, RankingWeights
 from backend.storage import persist_raw_listings
 
 
@@ -20,6 +21,7 @@ class SearchState(TypedDict):
     raw_listings: list[Listing]
     enriched_listings: list[Listing]
     ranked_listings: list[Listing]
+    ranked_lists: dict[str, list[Listing]]  # Multiple leaderboards (best_overall, best_price, etc.)
 
 
 def make_search_node(source: ListingSource):
@@ -104,10 +106,26 @@ def make_enrich_node(provider: GeoEnrichmentProvider, cache: GeocodingCache):
 
 
 def rank_node(state: SearchState) -> dict:
-    """Score listings deterministically. Stub: real scoring in Phase 4."""
-    ranked = [l.model_copy(update={"score": 1.0}) for l in state["enriched_listings"]]
-    ranked.sort(key=lambda l: l.score or 0.0, reverse=True)
-    return {"ranked_listings": ranked}
+    """Score listings and produce multiple ranked leaderboards.
+
+    Generates:
+    - ranked_lists: dict with "best_overall", "best_price", and per-preference boards
+    - ranked_listings: best_overall leaderboard (for backward compatibility with rationale_node)
+    """
+    ranker = ListingRanker(weights=RankingWeights())
+    ranked_lists = ranker.rank(
+        state["enriched_listings"],
+        state["request"].price_range,
+        state["request"].preferences,
+    )
+
+    # ranked_listings is the best_overall list for rationale_node to consume
+    best_overall = ranked_lists["best_overall"]
+
+    return {
+        "ranked_lists": ranked_lists,
+        "ranked_listings": best_overall,
+    }
 
 
 def rationale_node(state: SearchState) -> dict:

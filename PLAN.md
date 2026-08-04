@@ -28,10 +28,10 @@ code typical, 300 max). Check the box and add a one-line note when done.
 - [x] Handle partial-failure per listing (flag, don't drop) via conditional edge - Graceful degradation with enrichment_failed flag
 
 ## Phase 4 — Ranking Node
-- [ ] Deterministic scoring functions (price, distance-based preference scores)
-- [ ] Composite "Best Overall" weighting (user-adjustable weights)
-- [ ] Per-preference leaderboards ("Best for Transit", etc.)
-- [ ] Unit tests for scoring edge cases (missing data, ties, empty results)
+- [x] Deterministic scoring functions (price, distance-based preference scores) - price_score and distance_score with graceful None/enrichment_failed handling
+- [x] Composite "Best Overall" weighting (user-adjustable weights) - RankingWeights model with normalization, composite_score function
+- [x] Per-preference leaderboards ("Best for Transit", etc.) - ListingRanker produces best_overall, best_price, and per-preference boards
+- [x] Unit tests for scoring edge cases (missing data, ties, empty results) - 29 comprehensive tests, all passing
 
 ## Phase 5 — Rationale Node (LLM Layer)
 - [ ] Parse free-text custom instructions into structured filter/weight hints

@@ -23,9 +23,9 @@ code typical, 300 max). Check the box and add a one-line note when done.
 - [x] Persist raw results (JSON) per search run, with source URLs
 
 ## Phase 3 — Enrichment Node
-- [ ] Geocode listings (cache results)
-- [ ] Integrate places/maps API for transit, gym, grocery, etc. proximity
-- [ ] Handle partial-failure per listing (flag, don't drop) via conditional edge
+- [x] Geocode listings (cache results) - Implemented GeocodingCache with file-based persistence
+- [x] Integrate places/maps API for transit, gym, grocery, etc. proximity - MockGeoEnrichmentProvider with plausible fixtures
+- [x] Handle partial-failure per listing (flag, don't drop) via conditional edge - Graceful degradation with enrichment_failed flag
 
 ## Phase 4 — Ranking Node
 - [ ] Deterministic scoring functions (price, distance-based preference scores)

@@ -1,7 +1,8 @@
 """LangGraph skeleton: search_node -> enrich_node -> rank_node -> rationale_node.
 
 search_node is now real (Phase 2); enrich_node partially real (Phase 3 with mock provider);
-rank_node is real (Phase 4); rationale remains stub for Phase 5.
+rank_node is real (Phase 4); rationale_node deterministically cites stored data
+(Phase 5) but does not yet parse free text or call an LLM.
 """
 
 from typing import TypedDict
@@ -128,11 +129,45 @@ def rank_node(state: SearchState) -> dict:
     }
 
 
+PREFERENCE_DISTANCE_FIELDS: dict[str, tuple[str, str]] = {
+    "metro_access": ("Transit", "transit_distance"),
+    "gym_nearby": ("Gym", "gym_distance"),
+    "grocery_access": ("Grocery", "grocery_distance"),
+}
+
+
+def _build_rationale(listing: Listing, city: str, preferences: list[str]) -> str:
+    """Cite only real, stored numbers (price + requested-preference distances).
+
+    Never fabricates a distance: missing/failed enrichment data is stated as
+    unavailable rather than guessed, per CLAUDE.md "cite sources" requirement.
+    """
+    clauses = [f"Matches {city} search at ${listing.price}."]
+    for preference in preferences:
+        field = PREFERENCE_DISTANCE_FIELDS.get(preference)
+        if field is None:
+            continue
+        label, attr = field
+        distance = getattr(listing, attr)
+        if listing.enrichment_failed or distance is None:
+            clauses.append(f"{label} distance unavailable.")
+        else:
+            clauses.append(f"{label} {distance}m away.")
+    return " ".join(clauses)
+
+
 def rationale_node(state: SearchState) -> dict:
-    """Explain rankings citing stored data only. Stub: real LLM call in Phase 5."""
-    city = state["request"].city
+    """Explain rankings citing stored data only (PLAN.md Phase 5).
+
+    Deterministic citation of price + requested-preference distances. Parsing
+    free-text instructions into weight hints and an LLM-authored rationale
+    layer remain open Phase 5 items (see PLAN.md).
+    """
+    request = state["request"]
     explained = [
-        l.model_copy(update={"rationale": f"Matches {city} search at ${l.price}."})
+        l.model_copy(
+            update={"rationale": _build_rationale(l, request.city, request.preferences)}
+        )
         for l in state["ranked_listings"]
     ]
     return {"ranked_listings": explained}

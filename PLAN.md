@@ -35,8 +35,11 @@ code typical, 300 max). Check the box and add a one-line note when done.
 
 ## Phase 5 — Rationale Node (LLM Layer)
 - [ ] Parse free-text custom instructions into structured filter/weight hints
-- [ ] Generate per-listing rationale text citing real numbers
-- [ ] Guard against hallucinated claims (rationale must reference stored data only)
+- [x] Generate per-listing rationale text citing real numbers - deterministic
+      citation of price + requested-preference distances (transit/gym/grocery);
+      no LLM call yet
+- [x] Guard against hallucinated claims (rationale must reference stored data only) -
+      missing/failed enrichment data is stated as "unavailable", never guessed
 
 ## Phase 6 — API + Report UI
 - [ ] Background job endpoints: `POST /searches`, `GET /searches/{id}`,

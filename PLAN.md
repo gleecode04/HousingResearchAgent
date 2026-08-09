@@ -34,7 +34,10 @@ code typical, 300 max). Check the box and add a one-line note when done.
 - [x] Unit tests for scoring edge cases (missing data, ties, empty results) - 29 comprehensive tests, all passing
 
 ## Phase 5 — Rationale Node (LLM Layer)
-- [ ] Parse free-text custom instructions into structured filter/weight hints
+- [x] Parse free-text custom instructions into structured filter/weight hints -
+      rule-based keyword parser (RuleBasedFreeTextParser) behind a swappable
+      FreeTextParser interface, same adapter pattern as ListingSource/
+      GeoEnrichmentProvider; boosts rank_node's weights, no LLM call yet
 - [x] Generate per-listing rationale text citing real numbers - deterministic
       citation of price + requested-preference distances (transit/gym/grocery);
       no LLM call yet

@@ -413,3 +413,35 @@ class TestRankNodeIntegration:
         ranked_lists = result["ranked_lists"]
         assert "best_transit" in ranked_lists
         assert "best_gym" not in ranked_lists
+
+
+class TestRankNodeFreeTextWeightBoost:
+    """rank_node should let free-text hints re-weight the composite score
+    (PLAN.md Phase 5: parse free text into structured weight hints)."""
+
+    def _make_state(self, free_text: str) -> dict:
+        # far_transit: ideal price, bad transit. near_transit: bad (out-of-range)
+        # price, great transit. Hand-verified so the default weights favor
+        # far_transit, while a metro_access boost flips it to near_transit.
+        far_transit = make_listing(id="far-transit", price=2000, transit_distance=1800)
+        near_transit = make_listing(id="near-transit", price=2600, transit_distance=50)
+        return {
+            "request": make_request(preferences=[], free_text=free_text),
+            "enriched_listings": [far_transit, near_transit],
+        }
+
+    def test_default_weights_favor_price_over_transit(self):
+        from backend.graph import rank_node
+
+        result = rank_node(self._make_state(free_text=""))
+
+        assert result["ranked_lists"]["best_overall"][0].id == "far-transit"
+
+    def test_transit_focused_free_text_flips_the_ranking(self):
+        from backend.graph import rank_node
+
+        result = rank_node(
+            self._make_state(free_text="I take the subway every day, need to be near transit")
+        )
+
+        assert result["ranked_lists"]["best_overall"][0].id == "near-transit"

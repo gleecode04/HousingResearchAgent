@@ -1,8 +1,9 @@
 """LangGraph skeleton: search_node -> enrich_node -> rank_node -> rationale_node.
 
 search_node is now real (Phase 2); enrich_node partially real (Phase 3 with mock provider);
-rank_node is real (Phase 4); rationale_node deterministically cites stored data
-(Phase 5) but does not yet parse free text or call an LLM.
+rank_node is real (Phase 4) and applies rule-based free-text weight hints;
+rationale_node deterministically cites stored data (Phase 5) but does not
+yet call an LLM.
 """
 
 from typing import TypedDict
@@ -13,6 +14,7 @@ from backend.enrichment import GeocodingCache, GeoEnrichmentProvider, MockGeoEnr
 from backend.listing_sources import ListingSource, MockListingSource
 from backend.models import Listing, PriceRange, SearchRequest
 from backend.ranking import ListingRanker, RankingWeights
+from backend.rationale import RuleBasedFreeTextParser, apply_weight_boosts
 from backend.storage import persist_raw_listings
 
 
@@ -112,8 +114,16 @@ def rank_node(state: SearchState) -> dict:
     Generates:
     - ranked_lists: dict with "best_overall", "best_price", and per-preference boards
     - ranked_listings: best_overall leaderboard (for backward compatibility with rationale_node)
+
+    Free-text instructions are parsed into weight hints (e.g. "near the
+    subway" boosts transit_weight) before scoring, per CLAUDE.md's
+    "the LLM only sits inside rank_node's weight-hinting step" note -
+    the parser itself is rule-based for now (see backend/rationale).
     """
-    ranker = ListingRanker(weights=RankingWeights())
+    hints = RuleBasedFreeTextParser().parse(state["request"].free_text)
+    weights = apply_weight_boosts(RankingWeights(), hints)
+
+    ranker = ListingRanker(weights=weights)
     ranked_lists = ranker.rank(
         state["enriched_listings"],
         state["request"].price_range,

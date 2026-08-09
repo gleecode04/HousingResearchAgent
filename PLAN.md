@@ -28,7 +28,10 @@ code typical, 300 max). Check the box and add a one-line note when done.
 - [x] Handle partial-failure per listing (flag, don't drop) via conditional edge - Graceful degradation with enrichment_failed flag
 
 ## Phase 4 — Ranking Node
-- [ ] Deterministic scoring functions (price, distance-based preference scores)
+- [x] Deterministic scoring functions (price, distance-based preference scores) -
+      `backend/ranking/scoring.py`: `score_price` (linear within range),
+      `score_distance` (linear decay to 2000m), `score_preference` (maps
+      preference key to Listing field)
 - [ ] Composite "Best Overall" weighting (user-adjustable weights)
 - [ ] Per-preference leaderboards ("Best for Transit", etc.)
 - [ ] Unit tests for scoring edge cases (missing data, ties, empty results)

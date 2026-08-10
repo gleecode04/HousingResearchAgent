@@ -3,6 +3,7 @@
 from backend.models import Listing, PriceRange
 from backend.ranking.scoring import (
     DISTANCE_DECAY_METERS,
+    score_composite,
     score_distance,
     score_preference,
     score_price,
@@ -64,3 +65,58 @@ class TestScorePreference:
     def test_unrecognized_preference_returns_none(self):
         listing = make_listing()
         assert score_preference(listing, "rooftop_pool") is None
+
+
+class TestScoreComposite:
+    def test_no_preferences_returns_price_score_alone(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=2000)
+        assert score_composite(listing, price_range, []) == 0.5
+
+    def test_default_weights_average_price_and_preferences_equally(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=2000, transit_distance=0)
+        # price scores 0.5, metro_access scores 1.0 -> equal-weight average
+        assert score_composite(listing, price_range, ["metro_access"]) == 0.75
+
+    def test_unrecognized_preferences_are_skipped_not_zeroed(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=1500, transit_distance=0)
+        result = score_composite(
+            listing, price_range, ["metro_access", "rooftop_pool"]
+        )
+        assert result == 1.0
+
+    def test_custom_weights_skew_the_composite(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=2500, transit_distance=0)
+        # price scores 0.0, metro_access scores 1.0
+        result = score_composite(
+            listing,
+            price_range,
+            ["metro_access"],
+            weights={"price": 3.0, "metro_access": 1.0},
+        )
+        assert result == 0.25
+
+    def test_zero_weight_excludes_that_component(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=2500, transit_distance=0)
+        result = score_composite(
+            listing,
+            price_range,
+            ["metro_access"],
+            weights={"price": 0.0, "metro_access": 1.0},
+        )
+        assert result == 1.0
+
+    def test_all_zero_weights_returns_zero(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=2000, transit_distance=0)
+        result = score_composite(
+            listing,
+            price_range,
+            ["metro_access"],
+            weights={"price": 0.0, "metro_access": 0.0},
+        )
+        assert result == 0.0

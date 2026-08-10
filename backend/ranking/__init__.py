@@ -3,6 +3,7 @@
 from backend.ranking.scoring import (
     DISTANCE_DECAY_METERS,
     PREFERENCE_DISTANCE_FIELDS,
+    score_composite,
     score_distance,
     score_preference,
     score_price,
@@ -11,6 +12,7 @@ from backend.ranking.scoring import (
 __all__ = [
     "DISTANCE_DECAY_METERS",
     "PREFERENCE_DISTANCE_FIELDS",
+    "score_composite",
     "score_distance",
     "score_preference",
     "score_price",

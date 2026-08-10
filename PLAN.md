@@ -32,7 +32,10 @@ code typical, 300 max). Check the box and add a one-line note when done.
       `backend/ranking/scoring.py`: `score_price` (linear within range),
       `score_distance` (linear decay to 2000m), `score_preference` (maps
       preference key to Listing field)
-- [ ] Composite "Best Overall" weighting (user-adjustable weights)
+- [x] Composite "Best Overall" weighting (user-adjustable weights) -
+      `score_composite` in `backend/ranking/scoring.py`: weighted average
+      of price + preference scores, defaults to equal weights, unrecognized
+      preferences skipped rather than zeroed, zero total weight -> 0.0
 - [ ] Per-preference leaderboards ("Best for Transit", etc.)
 - [ ] Unit tests for scoring edge cases (missing data, ties, empty results)
 

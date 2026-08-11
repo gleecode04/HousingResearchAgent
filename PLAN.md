@@ -36,7 +36,10 @@ code typical, 300 max). Check the box and add a one-line note when done.
       `score_composite` in `backend/ranking/scoring.py`: weighted average
       of price + preference scores, defaults to equal weights, unrecognized
       preferences skipped rather than zeroed, zero total weight -> 0.0
-- [ ] Per-preference leaderboards ("Best for Transit", etc.)
+- [x] Per-preference leaderboards ("Best for Transit", etc.) -
+      `backend/ranking/leaderboard.py`: `rank_by_preference` sorts one
+      preference (raises on unrecognized key), `build_leaderboards` builds
+      one board per preference and skips unrecognized keys
 - [ ] Unit tests for scoring edge cases (missing data, ties, empty results)
 
 ## Phase 5 — Rationale Node (LLM Layer)

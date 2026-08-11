@@ -40,7 +40,11 @@ code typical, 300 max). Check the box and add a one-line note when done.
       `backend/ranking/leaderboard.py`: `rank_by_preference` sorts one
       preference (raises on unrecognized key), `build_leaderboards` builds
       one board per preference and skips unrecognized keys
-- [ ] Unit tests for scoring edge cases (missing data, ties, empty results)
+- [x] Unit tests for scoring edge cases (missing data, ties, empty results) -
+      leaderboard: empty input, ties preserve order, all-missing-data ties;
+      composite: missing preference data, all-unrecognized-preferences
+      fallback, inert weight for an unrequested preference, duplicate
+      preferences in the list
 
 ## Phase 5 — Rationale Node (LLM Layer)
 - [ ] Parse free-text custom instructions into structured filter/weight hints

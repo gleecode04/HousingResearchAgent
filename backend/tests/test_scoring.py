@@ -120,3 +120,33 @@ class TestScoreComposite:
             weights={"price": 0.0, "metro_access": 0.0},
         )
         assert result == 0.0
+
+    def test_missing_preference_data_scores_that_component_zero(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=1500, transit_distance=None)
+        # price scores 1.0, metro_access missing data scores 0.0 -> average 0.5
+        assert score_composite(listing, price_range, ["metro_access"]) == 0.5
+
+    def test_all_requested_preferences_unrecognized_falls_back_to_price_only(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=2000)
+        result = score_composite(listing, price_range, ["rooftop_pool", "doorman"])
+        assert result == 0.5
+
+    def test_weight_for_preference_not_in_list_is_ignored(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=2000)
+        # metro_access isn't in the preferences list, so its weight is inert
+        result = score_composite(
+            listing, price_range, [], weights={"metro_access": 5.0}
+        )
+        assert result == 0.5
+
+    def test_duplicate_preferences_each_count_toward_the_average(self):
+        price_range = PriceRange(min_price=1500, max_price=2500)
+        listing = make_listing(price=1500, transit_distance=0)
+        # price 1.0, metro_access 1.0 counted twice -> still averages to 1.0
+        result = score_composite(
+            listing, price_range, ["metro_access", "metro_access"]
+        )
+        assert result == 1.0

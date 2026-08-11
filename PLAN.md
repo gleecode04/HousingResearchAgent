@@ -47,7 +47,11 @@ code typical, 300 max). Check the box and add a one-line note when done.
       preferences in the list
 
 ## Phase 5 — Rationale Node (LLM Layer)
-- [ ] Parse free-text custom instructions into structured filter/weight hints
+- [x] Parse free-text custom instructions into structured filter/weight hints -
+      `backend/rationale/free_text_parser.py`: deterministic keyword-based
+      `parse_free_text` (case-insensitive) producing `FreeTextHints`
+      (`weights` for `score_composite`, `filters` for hard filters);
+      LLM-backed parsing can replace/augment this later
 - [ ] Generate per-listing rationale text citing real numbers
 - [ ] Guard against hallucinated claims (rationale must reference stored data only)
 
